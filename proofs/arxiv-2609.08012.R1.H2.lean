@@ -2024,3 +2024,5 @@ theorem arxiv_root_main : type_of% @OMA.S_arxiv_2609_08012.main := by
 theorem OMA.solution : OMA.R_arxiv_2609_08012_R1.H2 := by
   intro n r t hr hrn ht d hd host hH hh tree htree
   exact arxiv_root_main n r t (by omega) hrn (by omega) d hd host hH hh tree htree
+
+-- trigger CI
