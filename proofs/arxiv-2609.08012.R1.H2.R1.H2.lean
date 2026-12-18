@@ -2025,3 +2025,5 @@ theorem OMA.solution : OMA.R_arxiv_2609_08012_R1_H2_R1.H2 := by
   intro n r t hr ht hn d hdgt host hH hh tree htree
   have hd : ((t - 1 : ℕ) : ℝ) ≤ d := le_of_lt hdgt
   exact arxiv_root_main n r t (by omega) (by omega) (by omega) d hd host hH hh tree htree
+
+-- trigger CI
