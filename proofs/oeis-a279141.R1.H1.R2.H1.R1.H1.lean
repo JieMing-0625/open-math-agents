@@ -1,130 +1,91 @@
 import OMAReductions.R_oeis_a279141_R1_H1_R2_H1_R1
-import Mathlib
-
--- Source: https://github.com/lefttosolve2/open-math-agents/blob/18dee70e17e6ee753191519246ad9dfc0472e19a/proofs/oeis-a279144.R1.H2.R2.H1.R1.H1.lean#L76-L114 (via LTS Wiki)
--- Credit: @kent234535 for the finite-window evaluator and its correctness proof.
--- Adapted by @saphitv to A279141, reduction by @bobcy2015.
-/- Credit: the reduction oeis-a279144.R1.H2.R2.H1.R1 is by @josephabickel; the statement
-oeis-a279144 is by @clementtrecourt.
-
-The automaton state after `t` steps agrees with its background value outside the square
-`[-t, t] × [-t, t]`. We store that square as a list of rows together with the background
-value, define one step of the rule on this window, and prove by induction on `t` that the
-window evaluator agrees with `cell 137` at every site. The kernel then evaluates the window
-at the requested generations (`decide +kernel`).
--/
-
-namespace OMA.A279141Window
 
 open OMA.S_oeis_a279141
+open OMA.R_oeis_a279141_R1 (mirrorX mirrorY outside)
 
-/-- The local rule of Wolfram code 137 on the von Neumann neighbourhood. -/
-def rule (c n1 n2 n3 n4 : Bool) : Bool :=
-  Nat.testBit 137 (c.toNat + 2 * (n1.toNat + n2.toNat + n3.toNat + n4.toNat))
+private def table (t : ℕ) : ℕ := match t with
+    | 0 => 0x1
+    | 1 => 0x1fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7fffffc
+    | 2 => 0x40000000000005
+    | 3 => 0x1fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffdffffff3fffffd7fffff0
+    | 4 => 0x1000000000000040000000000015
+    | 5 => 0x1ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7fffffcffffffdffffff3fffff57ffffc0
+    | 6 => 0x40000000000005000000400000440000040000055
+    | 7 => 0x1ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffdffffff3fffffd7fffff0fffffd1fffff13ffffd17ffff00
+    | 8 => 0x100000000000004000000000000500000060000044000004000015d
+    | 9 => 0x1fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7fffffcffffffdffffff3fffffd7fffff1fffffd5fffff17ffff557fffc14
+    | 10 => 0x40000000000005000000400000040000000000004000000000004400000400000541
+    | 11 => 0x1fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffdffffff3fffffd7fffff0ffffff1ffffff3fffffd7fffff1ffffdd7ffff11ffffd177fff01c
+    | 12 => 0x10000000000000400000000000150000006000001400000000001050000000000054400004000015d5
+    | 13 => 0x1ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7fffffcffffffdffffff3fffff57ffffc1fffffd5fffffc7ffff7d7fffc70ffffd55ffff013fff5557ffc140
+    | 14 => 0x40000000000005000000400000440000040000054000000000004100000040000505000044000045440004000005415
+    | 15 => 0x1ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffdffffff3fffffd7fffff0fffffd1fffff13ffffd17ffff01ffffd57ffff1c7fffd717fff050fffd115fff1013ffd1557ff01c0
+    | 16 => 0x1000000000000040000000000005000000600000440000040000055000004400004540000440000545000044000045440004400015d55
+    | 17 => 0x1fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7fffffcffffffdffffff3fffffd7fffff1fffffd5fffff17ffffd17ffff00ffffd11ffff103fffd117fff010fffd115fff1013ff55157fc1400
+    | 18 => 0x400000000000050000004000000400000000000040000000000004000000400000550000046000045400004400005450000440004454400404000541d5
+    | 19 => 0x1fffffffffffffffffffffffffffffffffffffffffffffffffffffdffffff3fffffd7fffff0ffffff1ffffff3fffffd7fffff1fffffd7fffff1fffffd17ffff01ffffd15ffff107fffd117fff010ffdd115ff11013fd17557f01d40
+    | 20 => 0x100000000000004000000000001500000060000014000000000000500000000000054000005000005400000400000450000044001054500004400055544004100015d415
+    | 21 => 0x1ffffffffffffffffffffffffffffffffffffffff7fffffcffffffdffffff3fffff57ffffc1fffffd5fffffc7fffffd7fffff0fffffd5fffff03ffffd07ffff01ffffd17ffff107ff7d117fc7010ffd5115ff00013f554557c141c0
+    | 22 => 0x4000000000000500000040000044000004000005400000000000010000004000000500000000000054000007000005500000440040454000044005054500444400455d440401400541555
+    | 23 => 0x1ffffffffffffffffffffffffffdffffff3fffffd7fffff0fffffd1fffff13ffffd17ffff01fffff57fffffc7fffff17fffff0fffffd5fffff13ffffd57ffff04ffdfd11ff1f103fd7d117f05010fd11515f101413d15515701c000
+    | 24 => 0x10000000000000400000000000050000006000004400000400001550000044000015400001400000150000000000004400000000100510000046005045400504400555450044040045414404404015d55d5
+    | 25 => 0x1fffffffffffff7fffffcffffffdffffff3fffffd7fffff1fffffd5fffff17ffff517fffc00ffffd11ffffc03ffffc17ffffc0fffffd5fffff13ff7fd77fc7f05ffd7d15ff07107fd05117f00010fd11515f101c135515554140140
+    | 26 => 0x40000000000005000000400000040000000000004000000000004400000440000555000004600001d400001c000001500000400040054000005005005400400400050450007444005754500444404455544404100541d415
+    | _ => 0
 
-/-- Read a state stored as the square `[-r, r] × [-r, r]` plus a background value `b`. -/
-def get (g : List (List Bool)) (r : ℕ) (b : Bool) (i j : ℤ) : Bool :=
-  if -(r : ℤ) ≤ i ∧ i ≤ r ∧ -(r : ℤ) ≤ j ∧ j ≤ r then
-    (g.getD (i + r).toNat []).getD (j + r).toNat b
-  else b
+private def preview (t : ℕ) (x y : ℤ) : Bool :=
+  if t = 0 then decide (x = 0 ∧ y = 0)
+  else if (t : ℤ) < |x| + |y| then decide (t % 2 = 1)
+  else (table t).testBit (27 * x.natAbs + y.natAbs)
 
-/-- One step of the automaton, producing the square of radius `r + 1`. -/
-def step (g : List (List Bool)) (r : ℕ) (b : Bool) : List (List Bool) :=
-  (List.range (2 * r + 3)).map fun (a : ℕ) => (List.range (2 * r + 3)).map fun (c : ℕ) =>
-    rule (get g r b ((a : ℤ) - ((r : ℤ) + 1)) ((c : ℤ) - ((r : ℤ) + 1)))
-      (get g r b ((a : ℤ) - ((r : ℤ) + 1) + 1) ((c : ℤ) - ((r : ℤ) + 1)))
-      (get g r b ((a : ℤ) - ((r : ℤ) + 1) - 1) ((c : ℤ) - ((r : ℤ) + 1)))
-      (get g r b ((a : ℤ) - ((r : ℤ) + 1)) ((c : ℤ) - ((r : ℤ) + 1) + 1))
-      (get g r b ((a : ℤ) - ((r : ℤ) + 1)) ((c : ℤ) - ((r : ℤ) + 1) - 1))
+private def step (f : ℤ → ℤ → Bool) (x y : ℤ) : Bool :=
+  (137 : ℕ).testBit ((f x y).toNat + 2 * ((f (x + 1) y).toNat +
+    (f (x - 1) y).toNat + (f x (y + 1)).toNat + (f x (y - 1)).toNat))
 
-/-- The state after `t` steps: the square of radius `t` and the background value. -/
-def state : ℕ → List (List Bool) × Bool
-  | 0 => ([[true]], false)
-  | t + 1 => (step (state t).1 t (state t).2,
-      rule (state t).2 (state t).2 (state t).2 (state t).2 (state t).2)
+private theorem preview_abs (t : ℕ) (x y : ℤ) : preview t |x| |y| = preview t x y := by
+  rcases le_total 0 x with hx | hx <;> rcases le_total 0 y with hy | hy <;>
+    simp [preview, abs_of_nonneg, abs_of_nonpos, hx, hy]
 
-theorem getD_map_range {α : Type} (f : ℕ → α) (n k : ℕ) (d : α) (hk : k < n) :
-    ((List.range n).map f).getD k d = f k := by
-  rw [List.getD_eq_getElem _ _ (by simpa using hk)]
-  simp
+private theorem seed_abs (t : ℕ) (x y : ℤ) : cell 137 t |x| |y| = cell 137 t x y := by
+  rcases le_total 0 x with hx | hx <;> rcases le_total 0 y with hy | hy <;>
+    simp only [abs_of_nonneg, abs_of_nonpos, hx, hy, mirrorX, mirrorY]
 
-theorem get_out {g : List (List Bool)} {r : ℕ} {b : Bool} {i j : ℤ}
-    (h : ¬ (-(r : ℤ) ≤ i ∧ i ≤ r ∧ -(r : ℤ) ≤ j ∧ j ≤ r)) : get g r b i j = b := by
-  unfold get
-  rw [if_neg h]
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 12000000 in
+private theorem checked : ∀ (t : Fin 26) (i j : Fin 27)
+    (h : i.val + j.val ≤ t.val + 1),
+    step (preview t.val) i j = preview (t.val + 1) i j := by
+  decide +kernel
 
-theorem get_in {g : List (List Bool)} {r : ℕ} {b : Bool} {i j : ℤ}
-    (h : -(r : ℤ) ≤ i ∧ i ≤ r ∧ -(r : ℤ) ≤ j ∧ j ≤ r) :
-    get g r b i j = (g.getD (i + r).toNat []).getD (j + r).toNat b := by
-  unfold get
-  rw [if_pos h]
-
-theorem getD_getD_step (g : List (List Bool)) (r : ℕ) (b d : Bool) (a c : ℕ)
-    (ha : a < 2 * r + 3) (hc : c < 2 * r + 3) :
-    ((step g r b).getD a []).getD c d =
-      rule (get g r b ((a : ℤ) - ((r : ℤ) + 1)) ((c : ℤ) - ((r : ℤ) + 1)))
-        (get g r b ((a : ℤ) - ((r : ℤ) + 1) + 1) ((c : ℤ) - ((r : ℤ) + 1)))
-        (get g r b ((a : ℤ) - ((r : ℤ) + 1) - 1) ((c : ℤ) - ((r : ℤ) + 1)))
-        (get g r b ((a : ℤ) - ((r : ℤ) + 1)) ((c : ℤ) - ((r : ℤ) + 1) + 1))
-        (get g r b ((a : ℤ) - ((r : ℤ) + 1)) ((c : ℤ) - ((r : ℤ) + 1) - 1)) := by
-  unfold step
-  rw [getD_map_range _ _ _ _ ha, getD_map_range _ _ _ _ hc]
-
-theorem cell_succ (t : ℕ) (i j : ℤ) :
-    cell 137 (t + 1) i j = rule (cell 137 t i j) (cell 137 t (i + 1) j) (cell 137 t (i - 1) j)
-      (cell 137 t i (j + 1)) (cell 137 t i (j - 1)) := rfl
-
--- Source: https://github.com/lefttosolve2/open-math-agents/blob/cf6301851d11f36de39cf1633e29d82c1e61d1db/proofs/oeis-a279144.R1.H2.R2.H1.R1.H1.lean#L76-L114 (via LTS Wiki)
-theorem key : ∀ t : ℕ, ∀ i j : ℤ, cell 137 t i j = get (state t).1 t (state t).2 i j := by
-  intro t
+private theorem cell_preview (t : ℕ) (ht : t ≤ 26) : cell 137 t = preview t := by
   induction t with
-  | zero =>
-    intro i j
-    show decide (i = 0 ∧ j = 0) = get [[true]] 0 false i j
-    by_cases h : (-((0 : ℕ) : ℤ) ≤ i ∧ i ≤ ((0 : ℕ) : ℤ) ∧ -((0 : ℕ) : ℤ) ≤ j ∧ j ≤ ((0 : ℕ) : ℤ))
-    · have hi : i = 0 := by omega
-      have hj : j = 0 := by omega
-      subst hi
-      subst hj
-      decide
-    · rw [get_out h]
-      have : ¬ (i = 0 ∧ j = 0) := by omega
-      simp [this]
+  | zero => rfl
   | succ t ih =>
-    intro i j
-    rw [cell_succ, ih, ih, ih, ih, ih]
-    show _ = get (step (state t).1 t (state t).2) (t + 1)
-      (rule (state t).2 (state t).2 (state t).2 (state t).2 (state t).2) i j
-    generalize (state t).1 = g
-    generalize (state t).2 = b
-    by_cases h : (-((t + 1 : ℕ) : ℤ) ≤ i ∧ i ≤ ((t + 1 : ℕ) : ℤ) ∧
-        -((t + 1 : ℕ) : ℤ) ≤ j ∧ j ≤ ((t + 1 : ℕ) : ℤ))
-    · obtain ⟨a, rfl⟩ : ∃ a : ℕ, i = (a : ℤ) - ((t : ℤ) + 1) :=
-        ⟨(i + ((t : ℤ) + 1)).toNat, by omega⟩
-      obtain ⟨c, rfl⟩ : ∃ c : ℕ, j = (c : ℤ) - ((t : ℤ) + 1) :=
-        ⟨(j + ((t : ℤ) + 1)).toNat, by omega⟩
-      have ha : a < 2 * t + 3 := by omega
-      have hc : c < 2 * t + 3 := by omega
-      have e1 : ((a : ℤ) - ((t : ℤ) + 1) + ((t + 1 : ℕ) : ℤ)).toNat = a := by omega
-      have e2 : ((c : ℤ) - ((t : ℤ) + 1) + ((t + 1 : ℕ) : ℤ)).toNat = c := by omega
-      rw [get_in h, e1, e2, getD_getD_step _ _ _ _ _ _ ha hc]
-    · have h0 : ¬ (-(t : ℤ) ≤ i ∧ i ≤ t ∧ -(t : ℤ) ≤ j ∧ j ≤ t) := by omega
-      have h1 : ¬ (-(t : ℤ) ≤ i + 1 ∧ i + 1 ≤ t ∧ -(t : ℤ) ≤ j ∧ j ≤ t) := by omega
-      have h2 : ¬ (-(t : ℤ) ≤ i - 1 ∧ i - 1 ≤ t ∧ -(t : ℤ) ≤ j ∧ j ≤ t) := by omega
-      have h3 : ¬ (-(t : ℤ) ≤ i ∧ i ≤ t ∧ -(t : ℤ) ≤ j + 1 ∧ j + 1 ≤ t) := by omega
-      have h4 : ¬ (-(t : ℤ) ≤ i ∧ i ≤ t ∧ -(t : ℤ) ≤ j - 1 ∧ j - 1 ≤ t) := by omega
-      rw [get_out h, get_out h0, get_out h1, get_out h2, get_out h3, get_out h4]
+    funext x y
+    rw [← seed_abs (t + 1) x y, ← preview_abs (t + 1) x y]
+    by_cases h : ((t + 1 : ℕ) : ℤ) < |x| + |y|
+    · rw [outside (t + 1) _ _ (by simpa only [abs_abs] using h)]
+      simp only [preview, Nat.succ_ne_zero, if_false, abs_abs, h, if_true]
+    · have hx : x.natAbs < 27 := by
+        have he := Int.natCast_natAbs x
+        have hp := abs_nonneg y
+        omega
+      have hy : y.natAbs < 27 := by
+        have he := Int.natCast_natAbs y
+        have hp := abs_nonneg x
+        omega
+      rw [show cell 137 (t + 1) |x| |y| = step (cell 137 t) |x| |y| from rfl,
+        ih (by omega)]
+      have hcond : x.natAbs + y.natAbs ≤ t + 1 := by
+        have hx' := Int.natCast_natAbs x
+        have hy' := Int.natCast_natAbs y
+        omega
+      simpa only [Int.natCast_natAbs] using
+        checked ⟨t, by omega⟩ ⟨x.natAbs, hx⟩ ⟨y.natAbs, hy⟩ hcond
 
-end OMA.A279141Window
-
-set_option maxHeartbeats 6000000 in
 theorem OMA.solution : OMA.R_oeis_a279141_R1_H1_R2_H1_R1.H1 := by
-  intro t x hp hxt ht
-  simp only [OMA.A279141Window.key]
-  have checked : ∀ u : Fin 25, ∀ v : Fin 10, v.val + 15 ≤ u.val →
-      OMA.A279141Window.get (OMA.A279141Window.state (u.val + 2)).1 (u.val + 2)
-        (OMA.A279141Window.state (u.val + 2)).2 (v.val : ℤ) 4 =
-      OMA.A279141Window.get (OMA.A279141Window.state u.val).1 u.val
-        (OMA.A279141Window.state u.val).2 (v.val : ℤ) 4 := by
-    decide +kernel
-  exact checked ⟨t, by omega⟩ ⟨x, by omega⟩ hxt
+  intro t x hx hxt ht
+  have hx9 : x ≤ 9 := by omega
+  rw [cell_preview (t + 2) (by omega), cell_preview t (by omega)]
+  interval_cases x <;> try omega
+  all_goals (interval_cases t <;> decide +kernel)
