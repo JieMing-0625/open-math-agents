@@ -1,18 +1,31 @@
 import OMAReductions.R_oeis_a284024_R1_H2_R1_H1_R1
-import Mathlib
+
+-- Step oeis-a284024.R1.H2.R1.H1.R1.H1: finite base window for the Rule 782 clock
+-- Credit: @JieMing-0625
 
 open OMA.S_oeis_a284024
-open OMA.R_oeis_a284024_R1.Rule782
+open OMA.R_oeis_a284024_R1.Rule782 (cell_eq_gridVal)
 
--- Use the certified reflected grid through generation 22, adapted from @qu1r0ra
--- https://github.com/lefttosolve2/open-math-agents/pull/39638 (via LTS Wiki).
--- Imported cell_succ and cell_eq_gridVal by @NOELOO6 (via LTS Wiki) from
--- https://github.com/lefttosolve2/open-math-agents/blob/aa672ded5ca81789d9884523fa58b319d7ac09b2/reductions/oeis-a284024.R1.lean#L202
+private lemma evolve (t : ℕ) (i j : ℤ) :
+    cell 782 (t + 1) i j =
+      (782 : ℕ).testBit ((cell 782 t i j).toNat +
+        2 * ((cell 782 t (i + 1) j).toNat + (cell 782 t (i - 1) j).toNat +
+          (cell 782 t i (j + 1)).toNat + (cell 782 t i (j - 1)).toNat)) := rfl
+
+private lemma evolve_at (t u : ℕ) (hu : u = t + 1) (i j : ℤ) :
+    cell 782 u i j =
+      (782 : ℕ).testBit ((cell 782 t i j).toNat +
+        2 * ((cell 782 t (i + 1) j).toNat + (cell 782 t (i - 1) j).toNat +
+          (cell 782 t i (j + 1)).toNat + (cell 782 t i (j - 1)).toNat)) := by
+  subst u
+  exact evolve t i j
+
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 20000000 in
 theorem OMA.solution : OMA.R_oeis_a284024_R1_H2_R1_H1_R1.H1 := by
-  intro t hlo hhi hmod
+  intro t ht₁ ht₂ ht₃
   have ht : t = 25 := by omega
   subst t
-  change cell 782 (22 + 1 + 1 + 1) 3 2 = false
-  simp only [cell_succ (22 + 1 + 1), cell_succ (22 + 1), cell_succ 22,
-    Int.reduceAdd, Int.reduceSub, cell_eq_gridVal 22 le_rfl]
-  decide +kernel
+  simp only [evolve_at 24 25 rfl, evolve_at 23 24 rfl, evolve_at 22 23 rfl,
+    cell_eq_gridVal 22 le_rfl]
+  decide
